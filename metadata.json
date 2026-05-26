@@ -1,0 +1,6 @@
+{
+  "name": "ByteScript Studio",
+  "description": "Simulation-First AI Operating System transforming real-time text and problems into runnable simulations and structured workflow plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

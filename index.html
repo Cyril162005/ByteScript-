@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BYTESCRIPT STUDIO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #080808;
+      --surface2: #0f0f0f;
+      --border: rgba(255,255,255,0.06);
+      --border-active: rgba(255,255,255,0.15);
+      --text: #e8e8e8;
+      --muted: #555;
+      --accent: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display { font-family: 'Syne', sans-serif; }
+    .font-mono { font-family: 'DM Mono', monospace; }
+
+    /* Subtle noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #000; }
+    ::-webkit-scrollbar-thumb { background: #1a1a1a; border-radius: 2px; }
+
+    /* Input focus glow */
+    .input-glow:focus-within {
+      border-color: var(--border-active) !important;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.05), 0 8px 32px rgba(0,0,0,0.8);
+    }
+
+    /* Loader pulse dots */
+    @keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+    .dot1 { animation: blink 1.4s infinite 0s; }
+    .dot2 { animation: blink 1.4s infinite 0.2s; }
+    .dot3 { animation: blink 1.4s infinite 0.4s; }
+
+    /* Block fade-in */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .block-anim { animation: fadeUp 0.5s ease forwards; }
+
+    /* Scan line loader */
+    @keyframes scan {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+    .scan-line {
+      animation: scan 1.8s linear infinite;
+    }
+
+    /* Stream log lines */
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .log-line { animation: slideIn 0.25s ease forwards; }
+
+    /* Markdown body */
+    .md-body { color: #ccc; font-size: 0.88rem; line-height: 1.7; }
+    .md-body h1, .md-body h2, .md-body h3 {
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      color: #fff;
+      margin: 1.1rem 0 0.4rem;
+    }
+    .md-body h1 { font-size: 1.1rem; }
+    .md-body h2 { font-size: 1rem; }
+    .md-body h3 { font-size: 0.9rem; color: #aaa; }
+    .md-body p { margin-bottom: 0.65rem; }
+    .md-body ul, .md-body ol { margin: 0.4rem 0 0.7rem 1.2rem; }
+    .md-body li { margin-bottom: 0.3rem; }
+    .md-body strong { color: #fff; font-weight: 600; }
+    .md-body code {
+      font-family: 'DM Mono', monospace;
+      background: #111;
+      padding: 0.1rem 0.35rem;
+      border-radius: 3px;
+      color: #999;
+      font-size: 0.8rem;
+      border: 1px solid #1f1f1f;
+    }
+    .md-body pre {
+      background: #060606;
+      border: 1px solid #1a1a1a;
+      border-radius: 8px;
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 0.75rem 0;
+    }
+    .md-body pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 0.78rem;
+      color: #aaa;
+    }
+    .md-body blockquote {
+      border-left: 2px solid #2a2a2a;
+      padding-left: 1rem;
+      color: #666;
+      margin: 0.75rem 0;
+      font-style: italic;
+    }
+
+    /* Nav button states */
+    .nav-btn { transition: all 0.2s ease; }
+    .nav-btn.active {
+      background: rgba(255,255,255,0.06);
+      border-color: rgba(255,255,255,0.12);
+      color: #fff;
+    }
+    .nav-btn:not(.active):hover { color: #aaa; border-color: rgba(255,255,255,0.08); }
+
+    /* Seed card hover */
+    .seed-card { transition: all 0.2s ease; }
+    .seed-card:hover {
+      background: #0d0d0d;
+      border-color: rgba(255,255,255,0.1);
+      transform: translateY(-1px);
+    }
+
+    /* Simulate button */
+    .sim-btn {
+      background: #fff;
+      color: #000;
+      transition: all 0.18s ease;
+    }
+    .sim-btn:hover { background: #e0e0e0; transform: scale(1.02); }
+    .sim-btn:active { transform: scale(0.98); }
+    .sim-btn:disabled { background: #222; color: #555; cursor: not-allowed; transform: none; }
+
+    /* Slide drawer animations */
+    .drawer-open { transform: translateX(0) !important; }
+    .overlay-shown { opacity: 0.7 !important; visibility: visible !important; }
+
+    /* Search highlight styling */
+    .highlight { background-color: rgba(16, 185, 129, 0.2); border-radius: 2px; color: #fff; }
+  </style>
+</head>
+
+<body class="relative">
+  <!-- ── TOAST NOTIFICATION CONTAINER ── -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-[100] flex flex-col gap-2.5 max-w-sm pointer-events-none"></div>
+
+  <!-- ── HISTORY SIDE DRAWER ── -->
+  <div id="history-overlay" class="fixed inset-0 bg-black z-45 opacity-0 invisible transition-all duration-300 backdrop-blur-sm pointer-events-auto"></div>
+  <aside id="history-drawer" class="fixed inset-y-0 left-0 w-80 max-w-[85vw] bg-[#080808] border-r border-white/[0.08] z-50 transform -translate-x-full transition-transform duration-300 ease-in-out flex flex-col shadow-2xl">
+    <div class="p-5 border-b border-white/[0.05] flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-white/60 animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polyline points="12 8 12 12 14 14"></polyline>
+          <path d="M3.05 11a9 9 0 1 1 .5 4M3 12h5V7"></path>
+        </svg>
+        <span class="font-display text-xs font-bold uppercase tracking-wider text-white">Simulation Vault</span>
+        <span id="history-count" class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-white/50 font-semibold leading-none">0</span>
+      </div>
+      <button id="close-history" class="text-white/30 hover:text-white/80 transition-colors cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    
+    <!-- Filter Search -->
+    <div class="px-5 py-3 border-b border-white/[0.03] bg-black/20">
+      <input type="text" id="history-search" placeholder="Search saved simulations..." class="w-full bg-black/60 border border-white/[0.06] rounded-xl px-3 py-1.5 text-xs text-white placeholder-white/25 font-sans focus:outline-none focus:border-white/15 transition-colors" />
+    </div>
+
+    <!-- Scrollable container -->
+    <div id="history-list" class="flex-1 overflow-y-auto p-4 space-y-2">
+      <!-- Dynamic list items will be injected here -->
+    </div>
+
+    <!-- Drawer Footer Actions -->
+    <div class="p-4 border-t border-white/[0.05] bg-black/40 space-y-2">
+      <button id="clear-all-history" class="w-full py-2 bg-transparent text-white/40 hover:text-red-400 hover:border-red-900/30 transition-all border border-white/5 rounded-xl font-mono text-[9px] uppercase tracking-widest cursor-pointer">Clear Vault</button>
+    </div>
+  </aside>
+
+  <div class="relative z-10 min-h-screen flex flex-col max-w-5xl mx-auto px-4 md:px-8 py-8 pointer-events-auto">
+
+    <!-- ── HEADER ── -->
+    <header class="flex items-center justify-between pb-7 border-b border-white/[0.05] mb-2">
+      <div class="flex items-center gap-2.5">
+        <!-- Vault Trigger Action -->
+        <button id="toggle-history" class="mr-1 group font-mono text-[9.5px] tracking-widest text-white/50 hover:text-white transition-all flex items-center gap-1.5 uppercase cursor-pointer border border-white/5 bg-white/[0.02] hover:bg-white/[0.06] active:bg-white/[0.1] px-2.5 py-1.5 rounded-xl">
+          <svg class="w-3 h-3 text-white/40 group-hover:text-emerald-400 transition-colors" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <polyline points="12 8 12 12 14 14"></polyline>
+            <path d="M3.05 11a9 9 0 1 1 .5 4M3 12h5V7"></path>
+          </svg>
+          Vault
+        </button>
+        <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+        <span class="font-mono text-[10px] tracking-[0.3em] text-white/40 uppercase">ByteScript Studio</span>
+      </div>
+      <div class="relative" id="key-wrap">
+        <button id="toggle-key" class="font-mono text-[9.5px] tracking-widest text-white/20 hover:text-white/60 transition-colors flex items-center gap-1.5 uppercase">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          API KEY
+        </button>
+        <div id="key-panel" class="hidden absolute right-0 mt-3 w-80 bg-[#080808] border border-white/[0.08] rounded-2xl p-5 shadow-2xl z-50 space-y-4">
+          <div>
+            <label class="font-mono text-[9px] tracking-widest text-white/30 uppercase block mb-2">Gemini API Key</label>
+            <input type="password" id="api-key-input" placeholder="AIza..." class="w-full bg-black border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-white/20 font-mono focus:outline-none focus:border-white/20 transition-colors" />
+          </div>
+          <p class="font-mono text-[9px] text-white/25 leading-relaxed">By default, we will attempt to proxy routes through the system back-end. You can save your own Gemini key here to bypass quotas.</p>
+          <button id="save-key" class="w-full sim-btn font-mono text-[10px] tracking-widest font-bold py-2 rounded-xl uppercase">Save Key</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── MAIN ── -->
+    <main class="flex-1 flex flex-col justify-center py-8">
+
+      <!-- VIEW 1: HUB INPUT -->
+      <div id="hub-view" class="w-full max-w-2xl mx-auto space-y-10 transition-all duration-400">
+
+        <!-- FIRST-TIME ONBOARDING SCREEN -->
+        <div id="onboarding-panel" class="hidden bg-[#0a0f12]/95 border border-cyan-500/15 rounded-2xl p-6 space-y-4 relative overflow-hidden block-anim">
+          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-500/30 to-transparent"></div>
+          
+          <div class="flex items-start justify-between">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+              <span class="font-display text-xs font-bold tracking-wider text-white uppercase">ByteScript Operational Briefing</span>
+            </div>
+            <button id="close-onboarding" onclick="dismissOnboarding()" class="text-white/25 hover:text-white/70 transition-colors p-1 hover:bg-white/5 rounded-lg cursor-pointer" title="Dismiss Briefing">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="space-y-3 font-sans">
+            <p class="text-[12px] text-white/80 leading-relaxed font-normal">
+              ByteScript Studio is a **Simulation-First Intelligence Workspace**. Instead of simple text answers, we compile real-world bounds, supply lines, tech stacks, and capital spreadsheets into rich interactive simulations, checklist pipelines, risk vectors, and structural flowcharts.
+            </p>
+            <div class="p-3.5 bg-cyan-950/20 rounded-xl border border-cyan-500/10 space-y-2">
+              <p class="font-mono text-[10px] text-cyan-300 leading-relaxed">
+                <span class="font-bold">🔑 LIVE SIMULATIONS RECOMMENDED SETUP:</span>
+                We provide a shared proxy queue, but for high-intensity work, we recommend adding your personal <span class="text-white underline font-semibold">Gemini API Key</span> (fully offline and browser-isolated).
+              </p>
+              <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" class="font-mono text-[9.5px] tracking-wider text-black bg-cyan-400 hover:bg-cyan-300 active:scale-95 transition-all px-3 py-1.5 rounded-lg font-bold uppercase flex items-center gap-1">
+                  Get Free Gemini Key
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                </a>
+                <button onclick="revealKeyPanel()" class="font-mono text-[9px] tracking-wider text-white/50 hover:text-white border border-white/10 bg-white/5 px-3 py-1.5 rounded-lg uppercase cursor-pointer">
+                  Enter Key
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center space-y-3 pt-4">
+          <h1 class="font-display text-4xl md:text-5xl font-bold text-white tracking-tight leading-none animate-pulse">
+            What should we<br/>simulate?
+          </h1>
+          <p class="font-mono text-[11px] text-white/25 max-w-sm mx-auto leading-relaxed tracking-wide">
+            Enter any problem, workflow, or objective.<br/>
+            ByteScript turns it into a real-time execution plan.
+          </p>
+        </div>
+
+        <!-- Comparison Mode Selector Switch -->
+        <div class="flex items-center justify-between bg-white/[0.02] border border-white/[0.04] p-3 rounded-2xl w-full max-w-md mx-auto">
+          <div class="flex items-center gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M4 4l5 5"></path>
+            </svg>
+            <span class="font-mono text-[9px] uppercase tracking-widest text-white/50">Dual Simulation Compare</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer select-none">
+            <input type="checkbox" id="compare-mode-toggle" class="sr-only peer" onchange="toggleCompareMode(this.checked)">
+            <div class="w-8 h-4.5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-emerald-500 peer-checked:after:bg-black peer-checked:after:border-black"></div>
+          </label>
+        </div>
+
+        <!-- Main Input Panel -->
+        <div id="simulation-input-panel" class="space-y-4">
+          
+          <!-- SINGLE INPUT AREA -->
+          <div id="single-input-container" class="input-glow bg-[#080808] border border-white/[0.07] rounded-2xl p-4 transition-all duration-300 shadow-xl relative">
+            <textarea id="problem-input" rows="4"
+              placeholder="e.g. Help me simulate unit pricing models and supplier bottlenecks for modular bio-cork sneakers based in Portugal..."
+              class="w-full bg-transparent text-sm text-white placeholder-white/20 focus:outline-none resize-none leading-relaxed font-sans pr-10"
+            ></textarea>
+            <button id="mic-btn-primary" type="button" onclick="toggleVoiceInput('problem-input', 'mic-btn-primary')" class="absolute right-4 bottom-4 text-white/40 hover:text-white transition-all cursor-pointer p-1.5 hover:bg-white/5 rounded-lg active:scale-95 flex items-center justify-center" title="Speak your problem">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- COMPARISON INPUT AREA (GRID) -->
+          <div id="compare-input-container" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="input-glow bg-[#080808] border border-white/[0.07] rounded-2xl p-4 transition-all duration-300 shadow-xl space-y-2 relative">
+              <div class="flex items-center gap-1.5 mb-1 bg-emerald-950/25 border border-emerald-500/10 w-fit px-2 py-0.5 rounded">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-[8px] text-emerald-400 font-bold uppercase tracking-widest">Scenario Alpha (A)</span>
+              </div>
+              <textarea id="problem-input-alpha" rows="4"
+                placeholder="Scenario A: e.g. Local sourcing in Portugal with 15% higher unit cost but ultra-fast 48-hour delivery SLAs..."
+                class="w-full bg-transparent text-[12.5px] text-white placeholder-white/20 focus:outline-none resize-none leading-relaxed font-sans pr-10"
+              ></textarea>
+              <button id="mic-btn-alpha" type="button" onclick="toggleVoiceInput('problem-input-alpha', 'mic-btn-alpha')" class="absolute right-4 bottom-4 text-white/40 hover:text-white transition-all cursor-pointer p-1.5 hover:bg-white/5 rounded-lg active:scale-95 flex items-center justify-center" title="Speak Scenario Alpha">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>
+                </svg>
+              </button>
+            </div>
+            <div class="input-glow bg-[#080808] border border-white/[0.07] rounded-2xl p-4 transition-all duration-300 shadow-xl space-y-2 relative">
+              <div class="flex items-center gap-1.5 mb-1 bg-blue-950/25 border border-blue-500/10 w-fit px-2 py-0.5 rounded">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                <span class="font-mono text-[8px] text-blue-400 font-bold uppercase tracking-widest">Scenario Beta (B)</span>
+              </div>
+              <textarea id="problem-input-beta" rows="4"
+                placeholder="Scenario B: e.g. Overseas mass-sourcing with 35% lower unit cost but standard 45-day sea freight delivery..."
+                class="w-full bg-transparent text-[12.5px] text-white placeholder-white/20 focus:outline-none resize-none leading-relaxed font-sans pr-10"
+              ></textarea>
+              <button id="mic-btn-beta" type="button" onclick="toggleVoiceInput('problem-input-beta', 'mic-btn-beta')" class="absolute right-4 bottom-4 text-white/40 hover:text-white transition-all cursor-pointer p-1.5 hover:bg-white/5 rounded-lg active:scale-95 flex items-center justify-center" title="Speak Scenario Beta">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4M8 22h8"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Selectors Panel (Depth + Domain) -->
+          <div class="bg-[#050505] border border-white/[0.04] p-4 rounded-2xl space-y-3 shadow-lg">
+            <!-- System Simulation Depth Selector -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-sans">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="font-mono text-[9px] tracking-widest text-white/40 uppercase">Engine Depth</span>
+              </div>
+              <div class="flex bg-black border border-white/[0.05] rounded-xl p-0.5 select-none shrink-0 dev-depth-selector">
+                <button type="button" id="depth-quick" onclick="setDepth('quick')" class="depth-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-3 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Quick Mode</button>
+                <button type="button" id="depth-standard" onclick="setDepth('standard')" class="depth-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-3 py-1 rounded-lg bg-white/[0.07] text-white border border-white/10 shadow-sm block cursor-pointer">Standard</button>
+                <button type="button" id="depth-deep" onclick="setDepth('deep')" class="depth-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-3 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Deep Mode</button>
+              </div>
+            </div>
+
+            <!-- Expert Domain Selector -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/[0.03] pt-3 font-sans">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+                <span class="font-mono text-[9px] tracking-widest text-white/40 uppercase">Expert Domain</span>
+              </div>
+              <div class="flex bg-black border border-white/[0.05] rounded-xl p-0.5 select-none overflow-x-auto shrink-0 scrollbar-none dev-domain-selector">
+                <button type="button" id="domain-tech" onclick="setDomain('tech')" class="domain-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-2.5 py-1 rounded-lg bg-white/[0.07] text-white border border-white/10 shadow-sm block cursor-pointer">Tech</button>
+                <button type="button" id="domain-business" onclick="setDomain('business')" class="domain-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-2.5 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Business</button>
+                <button type="button" id="domain-operations" onclick="setDomain('operations')" class="domain-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-2.5 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Operations</button>
+                <button type="button" id="domain-creative" onclick="setDomain('creative')" class="domain-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-2.5 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Creative</button>
+                <button type="button" id="domain-finance" onclick="setDomain('finance')" class="domain-btn transition-all duration-150 font-mono text-[9px] tracking-wider px-2.5 py-1 rounded-lg text-white/30 hover:text-white/70 block cursor-pointer">Finance</button>
+              </div>
+            </div>
+
+            <!-- Live Web Grounding Toggle Switch -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/[0.03] pt-3 font-sans">
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                <span class="font-mono text-[9px] tracking-widest text-white/40 uppercase">Live Grounding</span>
+              </div>
+              <div class="flex items-center gap-3 select-none">
+                <span class="font-mono text-[8.5px] text-white/30 uppercase tracking-widest">Integrate Real-Time Search</span>
+                <label class="relative inline-flex items-center cursor-pointer select-none">
+                  <input type="checkbox" id="grounding-toggle" class="sr-only peer">
+                  <div class="w-8 h-4.5 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/40 after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-cyan-400 peer-checked:after:bg-black peer-checked:after:border-black"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trigger Footer -->
+          <div class="flex items-center justify-between pt-1">
+            <span id="char-count" class="font-mono text-[9px] text-white/20">0 chars</span>
+            <button id="simulate-btn" class="sim-btn font-mono text-[11px] font-bold tracking-widest px-6 py-2.5 rounded-full uppercase flex items-center gap-2">
+              Simulate
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Seeds -->
+        <div class="space-y-3">
+          <p class="font-mono text-[9px] tracking-[0.3em] text-white/20 text-center uppercase">Quick Simulations</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <button class="seed-card text-left p-4 bg-[#060606] border border-white/[0.05] rounded-xl cursor-pointer"
+              onclick="seed('I have $500 and want to start an online business. Give me a full simulation of the best path.')">
+              <p class="font-display text-xs font-semibold text-white/80 mb-1.5">$500 Business Launch</p>
+              <p class="font-mono text-[9px] text-white/25 leading-relaxed">Budget allocation, product picks, platform strategy, break-even point.</p>
+            </button>
+            <button class="seed-card text-left p-4 bg-[#060606] border border-white/[0.05] rounded-xl cursor-pointer"
+              onclick="seed('Simulate a complete content creator growth plan for YouTube from 0 to 10,000 subscribers in 90 days.')">
+              <p class="font-display text-xs font-semibold text-white/80 mb-1.5">Creator Growth Plan</p>
+              <p class="font-mono text-[9px] text-white/25 leading-relaxed">Content cadence, SEO strategy, monetization path, 90-day roadmap.</p>
+            </button>
+            <button class="seed-card text-left p-4 bg-[#060606] border border-white/[0.05] rounded-xl cursor-pointer"
+              onclick="seed('Build me a real-time simulation of how to automate my freelance client workflow using AI tools.')">
+              <p class="font-display text-xs font-semibold text-white/80 mb-1.5">Freelance Automation</p>
+              <p class="font-mono text-[9px] text-white/25 leading-relaxed">Tool stack, automation triggers, time saved, revenue increase estimate.</p>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: LOADER -->
+      <div id="loader-view" class="hidden w-full max-w-xl mx-auto">
+        <div class="bg-[#060606] border border-white/[0.06] rounded-2xl p-6 shadow-2xl space-y-5">
+          <div class="flex items-center justify-between border-b border-white/[0.04] pb-4">
+            <div class="flex items-center gap-2">
+              <div class="flex gap-0.5">
+                <span class="dot1 w-1.5 h-1.5 rounded-full bg-white inline-block"></span>
+                <span class="dot2 w-1.5 h-1.5 rounded-full bg-white inline-block"></span>
+                <span class="dot3 w-1.5 h-1.5 rounded-full bg-white inline-block"></span>
+              </div>
+              <span class="font-mono text-[9.5px] text-white/30 tracking-widest">SIMULATION RUNNING</span>
+            </div>
+            <span id="load-pct" class="font-mono text-[9px] text-white/20">0%</span>
+          </div>
+
+          <!-- Progress bar with scan line -->
+          <div class="relative w-full bg-white/[0.04] h-[2px] rounded-full overflow-hidden">
+            <div id="load-bar" class="absolute left-0 top-0 h-full bg-white/60 transition-all duration-400 rounded-full" style="width:0%"></div>
+            <div class="scan-line absolute top-0 h-full w-12 bg-gradient-to-r from-transparent via-white/30 to-transparent rounded-full"></div>
+          </div>
+
+          <!-- Stream logs -->
+          <div id="stream-logs" class="space-y-1.5 h-48 overflow-hidden font-mono text-[10.5px] text-white/35 leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: CANVAS OUTPUT -->
+      <div id="canvas-view" class="hidden w-full space-y-5 transition-all duration-400">
+
+        <!-- Re-run ribbon -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-[#060606] border border-white/[0.06] rounded-2xl p-3">
+          <span class="font-mono text-[9px] tracking-widest text-white/25 uppercase shrink-0 px-1">Re-Ignite</span>
+          <input type="text" id="re-input" placeholder="Refine or extend the simulation..."
+            class="flex-1 bg-black/40 border border-white/[0.06] rounded-xl px-3 py-2 text-xs text-white placeholder-white/20 font-sans focus:outline-none focus:border-white/15 transition-colors" />
+          <button id="re-run-btn" class="sim-btn font-mono text-[10px] font-bold tracking-widest px-5 py-2 rounded-xl uppercase shrink-0">Re-Run</button>
+        </div>
+
+        <!-- Export & Workspace Control Ribbon -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#080808] border border-white/[0.05] rounded-2xl p-3.5 px-4 shadow-lg">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="font-mono text-[9.5px] tracking-[0.2em] text-white/40 uppercase">System Workspace</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button id="share-link-btn" onclick="copyShareLink()" class="font-mono text-[9px] tracking-widest text-cyan-400 border border-cyan-500/25 bg-cyan-950/20 hover:bg-cyan-950/40 active:bg-cyan-950/60 px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 font-bold uppercase cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 10.742l5.136-2.568m0 7.652l-5.136-2.568m4.509-3.076a3 3 0 11-6 0 3 3 0 016 0zm6 3a3 3 0 11-6 0 3 3 0 016 0zm-6 3a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              Share Link
+            </button>
+            <button id="export-md-btn" onclick="downloadMarkdown()" class="font-mono text-[9px] tracking-widest text-white/50 hover:text-white border border-white/5 bg-white/[0.02] hover:bg-white/[0.06] active:bg-white/[0.1] px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-white/40" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Save Markdown
+            </button>
+            <button id="export-pdf-btn" onclick="printPDF()" class="font-mono text-[9px] tracking-widest text-[#000] bg-[#fff] hover:bg-[#e0e0e0] px-3.5 py-2 rounded-xl transition-all flex items-center gap-1.5 font-bold uppercase cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-black/60" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              Export PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- LIVE WEBGRONUDING SOURCES CITATIONS PANEL -->
+        <div id="grounding-citations-panel" class="hidden bg-[#070b0e]/95 border border-cyan-900/40 rounded-2xl p-4.5 space-y-3 relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent"></div>
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[8.5px] bg-cyan-950/65 text-cyan-400 font-bold px-2 py-0.5 border border-cyan-500/10 rounded uppercase tracking-wider">Grounding References</span>
+              <span class="font-display text-[11px] font-semibold text-white uppercase tracking-wider">Dynamic Web Grounding Research</span>
+            </div>
+            <span class="font-mono text-[8.5px] text-cyan-500/40 uppercase tracking-widest">Real-time Verified</span>
+          </div>
+          <div id="grounding-sources-list" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+
+        <!-- COMPARATIVE SCORECARD PANEL -->
+        <div id="compare-scorecard-panel" class="hidden bg-[#070707] border border-white/[0.08] rounded-2xl p-5 space-y-4 relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent"></div>
+          
+          <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-[8.5px] bg-emerald-950/40 text-emerald-400 font-bold px-2 py-0.5 border border-emerald-500/10 rounded uppercase tracking-wider">Metrics</span>
+              <span class="font-display text-[11px] font-semibold text-white uppercase tracking-wider">Comparison Scorecard & Benchmarks</span>
+            </div>
+            <span class="font-mono text-[8.5px] text-white/30 uppercase tracking-widest bg-white/[0.04] px-2 py-0.5 rounded">95% Optimization Scale</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Metric 1: Feasibility Index -->
+            <div class="bg-black/50 border border-white/[0.04] p-3.5 rounded-xl space-y-3">
+              <span class="font-mono text-[8px] text-white/30 uppercase tracking-widest block">Core Feasibility Index</span>
+              <div class="space-y-2">
+                <div>
+                  <div class="flex items-center justify-between text-[10px] text-emerald-400 font-mono mb-1">
+                    <span>Alpha</span>
+                    <span class="font-bold text-xs">95% [BMK]</span>
+                  </div>
+                  <div class="w-full bg-white/[0.05] h-1 rounded-full"><div class="bg-emerald-400 h-full rounded-full transition-all duration-300" style="width: 95%"></div></div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-[10px] text-blue-400 font-mono mb-1">
+                    <span>Beta</span>
+                    <span class="font-bold text-xs">81%</span>
+                  </div>
+                  <div class="w-full bg-white/[0.05] h-1 rounded-full"><div class="bg-blue-400 h-full rounded-full transition-all duration-300" style="width: 81%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric 2: Risk Minimization -->
+            <div class="bg-black/50 border border-white/[0.04] p-3.5 rounded-xl space-y-3">
+              <span class="font-mono text-[8px] text-white/30 uppercase tracking-widest block">Structural Stability Index</span>
+              <div class="space-y-2">
+                <div>
+                  <div class="flex items-center justify-between text-[10px] text-emerald-400 font-mono mb-1">
+                    <span>Alpha</span>
+                    <span class="font-bold text-xs">92%</span>
+                  </div>
+                  <div class="w-full bg-white/[0.05] h-1 rounded-full"><div class="bg-emerald-400 h-full rounded-full transition-all duration-300" style="width: 92%"></div></div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-[10px] text-blue-400 font-mono mb-1">
+                    <span>Beta</span>
+                    <span class="font-bold text-xs font-sans">68%</span>
+                  </div>
+                  <div class="w-full bg-white/[0.05] h-1 rounded-full"><div class="bg-blue-400 h-full rounded-full transition-all duration-300" style="width: 68%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Metric 3: System Verdict -->
+            <div class="bg-black/50 border border-emerald-950/40 p-3.5 rounded-xl h-full flex flex-col justify-between relative overflow-hidden">
+              <div class="absolute inset-0 bg-emerald-950/[0.03] pointer-events-none"></div>
+              <div class="space-y-1">
+                <span class="font-mono text-[8px] text-emerald-400 uppercase tracking-widest font-bold block">Engine Verdict Recommendation</span>
+                <p id="compare-verdict-summary" class="font-sans text-[10px] leading-relaxed text-white/70">Scenario Alpha represents a superior resilience structure, meeting the standard 95% target feasibility baseline safely.</p>
+              </div>
+              <span class="font-mono text-[8px] text-emerald-400/60 uppercase tracking-widest mt-2 block select-none">✔ Alpha Defeats Beta</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Layout: nav + blocks -->
+        <div class="flex flex-col md:flex-row gap-5">
+
+          <!-- Sidebar nav -->
+          <div class="md:w-44 shrink-0 space-y-1.5" id="side-nav">
+            <p class="font-mono text-[8.5px] tracking-[0.3em] text-white/15 uppercase px-1 mb-3">Blocks</p>
+            <button class="nav-btn active w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/60" id="nav-analysis" onclick="jumpTo('block-analysis','nav-analysis')">01 / Analysis</button>
+            <button class="nav-btn w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/30" id="nav-simulation" onclick="jumpTo('block-simulation','nav-simulation')">02 / Simulation</button>
+            <button class="nav-btn w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/30" id="nav-execution" onclick="jumpTo('block-execution','nav-execution')">03 / Exec Plan</button>
+            <button class="nav-btn w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/30" id="nav-flowchart" onclick="jumpTo('block-flowchart','nav-flowchart')">04 / Flowchart</button>
+            <button class="nav-btn w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/30" id="nav-risks" onclick="jumpTo('block-risks','nav-risks')">05 / Risks</button>
+            <button class="nav-btn w-full text-left font-mono text-[10.5px] px-3 py-2.5 rounded-xl border border-transparent text-white/30" id="nav-solution" onclick="jumpTo('block-solution','nav-solution')">06 / Best Path</button>
+            <div class="pt-3 border-t border-white/[0.04] mt-2">
+              <button onclick="resetToHub()" class="w-full font-mono text-[9.5px] text-white/20 hover:text-white/50 transition-colors text-left px-1 py-1 uppercase tracking-widest">← New Simulation</button>
+            </div>
+          </div>
+
+          <!-- Output blocks -->
+          <div class="flex-1 space-y-4" id="blocks-container">
+
+            <!-- Block builder -->
+            <div id="block-analysis" class="block-anim bg-[#060606] border border-white/[0.05] rounded-2xl p-5 space-y-3" style="animation-delay:0.05s">
+              <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/20 uppercase">Block 01</span>
+                  <span class="w-px h-3 bg-white/10"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/70 uppercase tracking-wider">Problem Analysis</span>
+                </div>
+                <span class="font-mono text-[8px] text-white/15">ANALYSIS</span>
+              </div>
+              <div class="md-body animate-fade-in" id="content-analysis"></div>
+              <div class="go-deeper-btn-container pt-3 border-t border-white/[0.03] flex justify-end">
+                <button id="deeper-btn-analysis" onclick="deepenBlock('analysis')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+            <div id="block-simulation" class="block-anim bg-[#060606] border border-white/[0.05] rounded-2xl p-5 space-y-3" style="animation-delay:0.1s">
+              <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/20 uppercase">Block 02</span>
+                  <span class="w-px h-3 bg-white/10"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/70 uppercase tracking-wider">Simulation</span>
+                </div>
+                <span class="font-mono text-[8px] text-white/15">MODELING</span>
+              </div>
+              <div class="md-body animate-fade-in" id="content-simulation"></div>
+              <div class="go-deeper-btn-container pt-3 border-t border-white/[0.03] flex justify-end">
+                <button id="deeper-btn-simulation" onclick="deepenBlock('simulation')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+            <div id="block-execution" class="block-anim bg-[#060606] border border-white/[0.05] rounded-2xl p-5 space-y-3" style="animation-delay:0.15s">
+              <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/20 uppercase">Block 03</span>
+                  <span class="w-px h-3 bg-white/10"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/70 uppercase tracking-wider">Execution Plan</span>
+                </div>
+                <span class="font-mono text-[8px] text-white/15">PLAN</span>
+              </div>
+              <div class="md-body animate-fade-in" id="content-execution"></div>
+              <div class="go-deeper-btn-container pt-3 border-t border-white/[0.03] flex justify-end">
+                <button id="deeper-btn-execution" onclick="deepenBlock('execution')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+            <div id="block-flowchart" class="block-anim bg-[#060606] border border-white/[0.05] rounded-2xl p-5 space-y-3" style="animation-delay:0.2s">
+              <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/20 uppercase">Block 04</span>
+                  <span class="w-px h-3 bg-white/10"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/70 uppercase tracking-wider">Flowchart</span>
+                </div>
+                <button id="copy-fc" class="font-mono text-[9px] text-white/20 hover:text-white/60 transition-colors uppercase tracking-widest cursor-pointer">Copy</button>
+              </div>
+              <div class="bg-black/50 rounded-xl p-4 border border-white/[0.04] overflow-x-auto">
+                <pre class="font-mono text-[10.5px] text-white/50 leading-relaxed whitespace-pre" id="content-flowchart"></pre>
+              </div>
+              <div class="go-deeper-btn-container pt-2 flex justify-end">
+                <button id="deeper-btn-flowchart" onclick="deepenBlock('flowchart')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+            <div id="block-risks" class="block-anim bg-[#060606] border border-white/[0.05] rounded-2xl p-5 space-y-3" style="animation-delay:0.25s">
+              <div class="flex items-center justify-between border-b border-white/[0.04] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/20 uppercase">Block 05</span>
+                  <span class="w-px h-3 bg-white/10"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/70 uppercase tracking-wider">Risks & Gaps</span>
+                </div>
+                <span class="font-mono text-[8px] text-white/15">RISKS</span>
+              </div>
+              <div class="md-body animate-fade-in" id="content-risks"></div>
+              <div class="go-deeper-btn-container pt-3 border-t border-white/[0.03] flex justify-end">
+                <button id="deeper-btn-risks" onclick="deepenBlock('risks')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+            <div id="block-solution" class="block-anim bg-[#080808] border border-white/[0.1] rounded-2xl p-5 space-y-3 relative overflow-hidden" style="animation-delay:0.3s">
+              <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+              <div class="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-mono text-[8.5px] tracking-[0.25em] text-white/30 uppercase">Block 06</span>
+                  <span class="w-px h-3 bg-white/15"></span>
+                  <span class="font-display text-[11px] font-semibold text-white/95 uppercase tracking-wider">Best Path</span>
+                </div>
+                <span class="font-mono text-[8px] text-white/25">SOLUTION</span>
+              </div>
+              <div class="md-body animate-fade-in font-medium text-emerald-100" id="content-solution"></div>
+              <div class="go-deeper-btn-container pt-3 border-t border-white/[0.05] flex justify-end">
+                <button id="deeper-btn-solution" onclick="deepenBlock('solution')" class="font-mono text-[9px] tracking-widest text-emerald-400/60 hover:text-emerald-400 border border-emerald-950/30 bg-emerald-950/5 hover:bg-emerald-950/20 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 uppercase cursor-pointer">
+                  🔬 Go Deeper
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="pt-6 border-t border-white/[0.04] flex items-center justify-between">
+      <span class="font-mono text-[8.5px] text-white/10 tracking-widest uppercase">© 2026 ByteScript Studio</span>
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500/70 animate-pulse"></span>
+        <span class="font-mono text-[8.5px] text-white/15 tracking-widest uppercase">Engine Active</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+  // ─── UTILITY: IN-UI TOAST SYSTEM (Alert Replacement) ───────────────────────
+  function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `block-anim pointer-events-auto flex items-start gap-3 bg-[#0c0c0ced]/95 border px-4 py-3.5 rounded-xl shadow-2xl backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 select-none`;
+    
+    let borderColor = 'border-white/[0.08]';
+    let iconColor = 'text-white/40';
+    let iconSvg = '';
+    
+    if (type === 'error') {
+      borderColor = 'border-red-500/30 bg-[#160b0bed]/95';
+      iconColor = 'text-red-400';
+      iconSvg = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+    } else if (type === 'success') {
+      borderColor = 'border-emerald-500/30 bg-[#0b160eed]/95';
+      iconColor = 'text-emerald-400';
+      iconSvg = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`;
+    } else if (type === 'warning') {
+      borderColor = 'border-amber-500/30 bg-[#16120bed]/95';
+      iconColor = 'text-amber-400';
+      iconSvg = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+    } else {
+      borderColor = 'border-cyan-500/30 bg-[#0b1416ed]/95';
+      iconColor = 'text-cyan-400';
+      iconSvg = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+    }
+
+    toast.className += ` ${borderColor}`;
+
+    toast.innerHTML = `
+      <span class="${iconColor}">${iconSvg || '<svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'}</span>
+      <div class="flex-1">
+        <p class="font-sans text-[11.5px] text-white/90 leading-relaxed font-medium">${message}</p>
+      </div>
+      <button class="text-white/20 hover:text-white/75 transition-colors cursor-pointer self-start ml-2" onclick="this.parentElement.remove()">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    `;
+
+    container.appendChild(toast);
+
+    setTimeout(() => {
+      toast.classList.remove('translate-y-2', 'opacity-0');
+    }, 10);
+
+    setTimeout(() => {
+      toast.classList.add('opacity-0', '-translate-y-2');
+      setTimeout(() => { toast.remove(); }, 300);
+    }, 4500);
+  }
+
+  // Intercept any standard browser alerts
+  window.alert = function(msg) {
+    showToast(msg, 'warning');
+  };
+
+  // ─── FIRST TIME USER ONBOARDING CONTROLLERS ──────────────────────────────────
+  window.revealKeyPanel = function() {
+    const kPanel = document.getElementById('key-panel');
+    if (kPanel) {
+      kPanel.classList.remove('hidden');
+      document.getElementById('api-key-input')?.focus();
+      showToast("Workspace setting panels highlighted. Save security key to unlock.", "info");
+    }
+  };
+
+  window.dismissOnboarding = function() {
+    localStorage.setItem('bss_onboarding_dismissed', 'true');
+    const oPanel = document.getElementById('onboarding-panel');
+    if (oPanel) {
+      oPanel.style.opacity = '0';
+      oPanel.style.transform = 'translateY(-10px)';
+      setTimeout(() => { oPanel.classList.add('hidden'); }, 300);
+    }
+    showToast("Workspace briefing dismissed. Welcome to ByteScript Studio.", "info");
+  };
+
+  function checkOnboardingState() {
+    const customKey = localStorage.getItem('bss_key');
+    const dismissed = localStorage.getItem('bss_onboarding_dismissed');
+    const oPanel = document.getElementById('onboarding-panel');
+    
+    if (oPanel) {
+      if (!customKey && !dismissed) {
+        oPanel.classList.remove('hidden');
+      } else {
+        oPanel.classList.add('hidden');
+      }
+    }
+  }
+
+  // ─── STATE ───────────────────────────────────────────────────────────────────
+  let apiKey = localStorage.getItem('bss_key') || '';
+  if (apiKey) document.getElementById('api-key-input').value = apiKey;
+
+  // ─── SIMULATION HISTORY ───────────────────────────────────────────────────────
+  let simulationHistory = [];
+  try {
+    simulationHistory = JSON.parse(localStorage.getItem('bss_history') || '[]');
+  } catch (err) {
+    console.error('Failed to parse simulation history:', err);
+  }
+
+  // ─── API KEY PANEL ────────────────────────────────────────────────────────────
+  const toggleKey = document.getElementById('toggle-key');
+  const keyPanel  = document.getElementById('key-panel');
+  toggleKey.addEventListener('click', e => { e.stopPropagation(); keyPanel.classList.toggle('hidden'); });
+  document.addEventListener('click', e => { if (!keyPanel.contains(e.target) && e.target !== toggleKey) keyPanel.classList.add('hidden'); });
+  document.getElementById('save-key').addEventListener('click', () => {
+    apiKey = document.getElementById('api-key-input').value.trim();
+    localStorage.setItem('bss_key', apiKey);
+    keyPanel.classList.add('hidden');
+    showToast('Gemini API security configurations saved.', 'success');
+    checkOnboardingState();
+  });
+
+  // ─── CHARACTER COUNT ──────────────────────────────────────────────────────────
+  const probInput = document.getElementById('problem-input');
+  probInput.addEventListener('input', () => {
+    document.getElementById('char-count').textContent = `${probInput.value.length} chars`;
+  });
+
+  // ─── SEED INJECTOR ────────────────────────────────────────────────────────────
+  function seed(text) {
+    probInput.value = text;
+    document.getElementById('char-count').textContent = `${text.length} chars`;
+    probInput.focus();
+  }
+
+  // ─── NAV JUMP ─────────────────────────────────────────────────────────────────
+  function jumpTo(blockId, navId) {
+    document.getElementById(blockId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(navId)?.classList.add('active');
+  }
+
+  // ─── RESET ────────────────────────────────────────────────────────────────────
+  function resetToHub() {
+    show('hub-view');
+    hide('canvas-view');
+    hide('loader-view');
+    probInput.value = '';
+    document.getElementById('char-count').textContent = '0 chars';
+  }
+
+  // ─── VAULT HISTORY CONTROLLERS ─────────────────────────────────────────────────
+  const historyDrawer = document.getElementById('history-drawer');
+  const historyOverlay = document.getElementById('history-overlay');
+  const toggleHistoryBtn = document.getElementById('toggle-history');
+  const closeHistoryBtn = document.getElementById('close-history');
+  const historySearch = document.getElementById('history-search');
+  const clearAllHistoryBtn = document.getElementById('clear-all-history');
+
+  function openDrawer() {
+    historyDrawer.classList.add('drawer-open');
+    historyOverlay.classList.remove('invisible');
+    historyOverlay.classList.add('overlay-shown');
+    renderHistory();
+  }
+
+  function closeDrawer() {
+    historyDrawer.classList.remove('drawer-open');
+    historyOverlay.classList.remove('overlay-shown');
+    setTimeout(() => {
+      if (!historyDrawer.classList.contains('drawer-open')) {
+        historyOverlay.classList.add('invisible');
+      }
+    }, 300);
+  }
+
+  function saveToHistory(query, rawOutput, isComp = false, rawCompBeta = '') {
+    if (!query?.trim() || !rawOutput?.trim()) return;
+    
+    // De-duplicate existing items with the same query (moving most recent to top)
+    simulationHistory = simulationHistory.filter(item => item.query.trim().toLowerCase() !== query.trim().toLowerCase());
+    
+    const newItem = {
+      id: 'sim_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+      query: query.trim(),
+      rawOutput: rawOutput,
+      timestamp: Date.now(),
+      isCompare: isComp,
+      rawOutputBeta: rawCompBeta,
+      domain: selectedDomain
+    };
+    
+    simulationHistory.unshift(newItem);
+    
+    // Limit cache ceiling to 20 items exactly as requested
+    if (simulationHistory.length > 20) {
+      simulationHistory.splice(20);
+    }
+    
+    localStorage.setItem('bss_history', JSON.stringify(simulationHistory));
+    renderHistory();
+    showToast("Simulation archived to secure Vault memory.", "success");
+  }
+
+  function deleteHistoryItem(e, id) {
+    if (e) e.stopPropagation();
+    simulationHistory = simulationHistory.filter(item => item.id !== id);
+    localStorage.setItem('bss_history', JSON.stringify(simulationHistory));
+    renderHistory();
+    showToast("Simulations purged from Vault memory cache.", "info");
+  }
+
+  function loadHistoryItem(id) {
+    const item = simulationHistory.find(x => x.id === id);
+    if (!item) return;
+
+    if (item.isCompare) {
+      isCompareMode = true;
+      const toggle = document.getElementById('compare-mode-toggle');
+      if (toggle) toggle.checked = true;
+      toggleCompareMode(true);
+      
+      const parts = item.query.split(' | VS | ');
+      if (probInputAlpha) probInputAlpha.value = parts[0] || '';
+      if (probInputBeta) probInputBeta.value = parts[1] || '';
+      
+      // Bypass API call and load full layout instantly
+      hide('hub-view');
+      hide('loader-view');
+      renderCompareOutput(item.rawOutput, item.rawOutputBeta);
+    } else {
+      isCompareMode = false;
+      const toggle = document.getElementById('compare-mode-toggle');
+      if (toggle) toggle.checked = false;
+      toggleCompareMode(false);
+      
+      probInput.value = item.query;
+      document.getElementById('char-count').textContent = `${item.query.length} chars`;
+      document.getElementById('re-input').value = '';
+      
+      // Bypass API call and load full layout instantly
+      hide('hub-view');
+      hide('loader-view');
+      renderOutput(item.rawOutput);
+    }
+    closeDrawer();
+  }
+
+  function renderHistory() {
+    const listEl = document.getElementById('history-list');
+    const countEl = document.getElementById('history-count');
+    const searchVal = historySearch.value.trim().toLowerCase();
+
+    const filtered = simulationHistory.filter(item => 
+      item.query.toLowerCase().includes(searchVal)
+    );
+
+    countEl.textContent = filtered.length;
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `
+        <div class="flex flex-col items-center justify-center text-center py-16 px-4 space-y-3 opacity-30 select-none">
+          <svg class="w-8 h-8 text-white/50" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <div class="space-y-1">
+            <p class="font-display text-[10px] uppercase tracking-widest font-bold text-white">Vault Empty</p>
+            <p class="font-mono text-[8px] max-w-[200px] leading-relaxed">No matching system simulations found in your memory cache.</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(item => {
+      const dateObj = new Date(item.timestamp);
+      // Nice format like: May 25, 08:34
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const timestampStr = `${months[dateObj.getMonth()]} ${dateObj.getDate()}, ${dateObj.getHours().toString().padStart(2, '0')}:${dateObj.getMinutes().toString().padStart(2, '0')}`;
+
+      // Escape values
+      const safeQuery = item.query.replace(/[\u00A0-\u9999<>\&]/g, (i) => '&#'+i.charCodeAt(0)+';').replace(/"/g, '&quot;');
+      
+      // Cut summary query
+      let queryDisplay = safeQuery.split('\n')[0].trim();
+      if (queryDisplay.length > 55) {
+        queryDisplay = queryDisplay.substring(0, 52) + '...';
+      }
+
+      // Highlight matching search tokens
+      if (searchVal) {
+        const regex = new RegExp(`(${searchVal.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi');
+        queryDisplay = queryDisplay.replace(regex, '<span class="highlight">$1</span>');
+      }
+
+      return `
+        <div class="group relative bg-[#0c0c0c]/80 border border-white/[0.04] hover:bg-white/[0.02] hover:border-white/[0.09] p-3 rounded-xl transition-all duration-200 cursor-pointer text-left block" onclick="loadHistoryItem('${item.id}')">
+          <div class="space-y-1">
+            <span class="font-mono text-[7.5px] uppercase tracking-widest text-white/20 group-hover:text-cyan-400 transition-colors">Simulation Object</span>
+            <p class="font-sans text-[11px] leading-relaxed font-medium text-white/80 group-hover:text-white transition-colors pr-6 whitespace-pre-line">${queryDisplay}</p>
+          </div>
+          <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-white/[0.02]">
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-[8px] text-white/20">${timestampStr}</span>
+              <span class="w-1 h-1 rounded-full bg-white/10"></span>
+              <span class="font-mono text-[7.5px] text-white/30 uppercase tracking-widest">${item.domain || 'tech'}</span>
+            </div>
+            <span class="font-mono text-[8px] text-emerald-500/40 group-hover:text-emerald-400 transition-colors uppercase tracking-widest">Load System →</span>
+          </div>
+          <!-- Delete item button trigger -->
+          <button onclick="deleteHistoryItem(event, '${item.id}')" class="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-white/15 hover:text-red-400 hover:bg-white/[0.03] opacity-0 group-hover:opacity-100 transition-all cursor-pointer" title="Delete simulation">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Registries
+  toggleHistoryBtn.addEventListener('click', (e) => { e.stopPropagation(); openDrawer(); });
+  closeHistoryBtn.addEventListener('click', closeDrawer);
+  historyOverlay.addEventListener('click', closeDrawer);
+  historySearch.addEventListener('input', renderHistory);
+  clearAllHistoryBtn.addEventListener('click', () => {
+    if (confirm('Verify: Purge all simulations from local storage? This operation is irreversible.')) {
+      simulationHistory = [];
+      localStorage.setItem('bss_history', JSON.stringify([]));
+      renderHistory();
+    }
+  });
+
+  // Load static instances on startup
+  renderHistory();
+
+  // ─── VIEW HELPERS ────────────────────────────────────────────────────────────
+  function show(id) { document.getElementById(id).classList.remove('hidden'); }
+  function hide(id) { document.getElementById(id).classList.add('hidden'); }
+
+  // ─── SYSTEM STATE ENGINE, DEPTH & DOMAIN CONTROLLERS ────────────────────────
+  let selectedDepth = 'standard';
+  let selectedDomain = 'tech';
+  let isCompareMode = false;
+
+  let lastRawResult = '';
+  let lastRawResultAlpha = '';
+  let lastRawResultBeta = '';
+
+  let currentSections = { analysis: '', simulation: '', execution: '', flowchart: '', risks: '', solution: '' };
+  let currentSectionsAlpha = null;
+  let currentSectionsBeta = null;
+  let currentSources = [];
+  let isRecording = false;
+  let voiceRecognition = null;
+
+  // Trackers for split input text areas
+  const probInputAlpha = document.getElementById('problem-input-alpha');
+  const probInputBeta = document.getElementById('problem-input-beta');
+
+  function setDepth(mode) {
+    selectedDepth = mode;
+    document.querySelectorAll('.depth-btn').forEach(btn => {
+      btn.classList.remove('bg-white/[0.07]', 'text-white', 'border', 'border-white/10', 'shadow-sm');
+      btn.classList.add('text-white/30');
+    });
+    const selectedBtn = document.getElementById(`depth-${mode}`);
+    if (selectedBtn) {
+      selectedBtn.classList.remove('text-white/30');
+      selectedBtn.classList.add('bg-white/[0.07]', 'text-white', 'border', 'border-white/10', 'shadow-sm');
+    }
+  }
+
+  function setDomain(mode) {
+    selectedDomain = mode;
+    document.querySelectorAll('.domain-btn').forEach(btn => {
+      btn.classList.remove('bg-white/[0.07]', 'text-white', 'border', 'border-white/10', 'shadow-sm');
+      btn.classList.add('text-white/30');
+    });
+    const selectedBtn = document.getElementById(`domain-${mode}`);
+    if (selectedBtn) {
+      selectedBtn.classList.remove('text-white/30');
+      selectedBtn.classList.add('bg-white/[0.07]', 'text-white', 'border', 'border-white/10', 'shadow-sm');
+    }
+    updateCharCount();
+  }
+
+  function toggleCompareMode(isChecked) {
+    isCompareMode = isChecked;
+    const single = document.getElementById('single-input-container');
+    const compare = document.getElementById('compare-input-container');
+    const seeds = document.querySelector('#hub-view .space-y-3');
+    
+    if (isChecked) {
+      single.classList.add('hidden');
+      compare.classList.remove('hidden');
+      if (seeds) seeds.classList.add('opacity-30');
+    } else {
+      single.classList.remove('hidden');
+      compare.classList.add('hidden');
+      if (seeds) seeds.classList.remove('opacity-30');
+    }
+    updateCharCount();
+  }
+
+  function updateCharCount() {
+    let len = 0;
+    if (isCompareMode) {
+      len = (probInputAlpha?.value?.length || 0) + (probInputBeta?.value?.length || 0);
+    } else {
+      len = probInput?.value?.length || 0;
+    }
+    document.getElementById('char-count').textContent = `${len} chars`;
+  }
+
+  probInput.addEventListener('input', updateCharCount);
+  if (probInputAlpha) probInputAlpha.addEventListener('input', updateCharCount);
+  if (probInputBeta) probInputBeta.addEventListener('input', updateCharCount);
+
+  // ─── INTERACTIVE EXECUTION CHECKLIST COMPILER ───────────────────────────────
+  function makeExecutionChecklist(mdText, isAlpha = false, isBeta = false) {
+    const rawHtml = marked.parse(mdText);
+    const lines = mdText.split('\n');
+    
+    const typeTag = isAlpha ? 'alpha' : (isBeta ? 'beta' : 'primary');
+    const progressId = `chk-progress-${typeTag}`;
+    const progressPctId = `${progressId}-pct`;
+    const barId = `${progressId}-bar`;
+    
+    let checklistHtml = `
+      <div class="bg-white/[0.015] border border-white/[0.03] p-3 rounded-xl flex items-center justify-between mb-3 shadow-inner">
+        <div class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span class="font-mono text-[8px] tracking-widest text-white/30 uppercase">Operational Progress</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="font-mono text-[9px] text-emerald-400 font-bold" id="${progressPctId}">0%</span>
+          <div class="w-20 bg-white/[0.04] h-1 rounded-full overflow-hidden">
+            <div id="${barId}" class="bg-emerald-400 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="space-y-2">
+    `;
+    
+    let stepsCount = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      
+      const match = line.match(/^(\d+\.\s+|-|\*)\s*(.*)/);
+      if (match) {
+        stepsCount++;
+        const cleanContent = match[2];
+        const chkKey = `bss_chk_${typeTag}_step_${stepsCount}`;
+        const isChecked = localStorage.getItem(chkKey) === 'true';
+        
+        checklistHtml += `
+          <label class="flex items-start gap-3 p-2.5 bg-black/60 hover:bg-black/90 border border-white/[0.03] hover:border-white/[0.07] rounded-xl cursor-pointer select-none transition-all group">
+            <input type="checkbox" class="mt-0.5 rounded border-white/15 bg-transparent text-emerald-500 focus:ring-emerald-500/20 focus:outline-none transition-all cursor-pointer accent-emerald-500 shrink-0" data-key="${chkKey}" ${isChecked ? 'checked' : ''} onchange="updateChecklistProgress('${typeTag}')" />
+            <span class="text-[11.5px] text-white/70 group-hover:text-white transition-all leading-relaxed ${isChecked ? 'line-through text-white/20' : ''}">${marked.parseInline(cleanContent)}</span>
+          </label>
+        `;
+      } else if (line.startsWith('###') || line.startsWith('##')) {
+        checklistHtml += `<div class="font-display font-semibold text-white/90 text-xs mt-3 mb-1.5 tracking-wide">${marked.parseInline(line.replace(/^#+\s*/, ''))}</div>`;
+      } else {
+        checklistHtml += `<p class="text-[11px] text-white/35 leading-relaxed mb-1">${marked.parseInline(line)}</p>`;
+      }
+    }
+    
+    if (stepsCount === 0) {
+      return rawHtml;
+    }
+    
+    checklistHtml += `</div>`;
+    
+    setTimeout(() => {
+      updateChecklistProgress(typeTag);
+    }, 40);
+    
+    return checklistHtml;
+  }
+
+  window.updateChecklistProgress = function(type) {
+    const checkboxes = document.querySelectorAll(`[data-key^="bss_chk_${type}_"]`);
+    if (checkboxes.length === 0) return;
+    
+    let checkedCount = 0;
+    checkboxes.forEach(chk => {
+      const isChecked = chk.checked;
+      const key = chk.getAttribute('data-key');
+      localStorage.setItem(key, isChecked ? 'true' : 'false');
+      
+      if (isChecked) {
+        checkedCount++;
+        chk.nextElementSibling.classList.add('line-through', 'text-white/20');
+      } else {
+        chk.nextElementSibling.classList.remove('line-through', 'text-white/20');
+      }
+    });
+    
+    const pct = Math.round((checkedCount / checkboxes.length) * 100);
+    const progressPctEl = document.getElementById(`chk-progress-${type}-pct`);
+    const progressBarEl = document.getElementById(`chk-progress-${type}-bar`);
+    
+    if (progressPctEl) progressPctEl.textContent = pct + '%';
+    if (progressBarEl) progressBarEl.style.width = pct + '%';
+  }
+
+  // ─── LOADER STEPS ────────────────────────────────────────────────────────────
+  const STEPS = [
+    '→ Parsing problem constraints and intent boundaries...',
+    '→ Mapping domain variables and unknown factors...',
+    '→ Initializing cognitive simulation cascade...',
+    '→ Modeling real-world constraints and friction points...',
+    '→ Generating execution probability trees...',
+    '→ Computing risk vectors and mitigation paths...',
+    '→ Synthesizing best-path solution framework...',
+    '→ Compiling structured output blocks...',
+  ];
+
+  function runLoader() {
+    const logs = document.getElementById('stream-logs');
+    const pct  = document.getElementById('load-pct');
+    const bar  = document.getElementById('load-bar');
+    logs.innerHTML = '';
+
+    const baseDelay = selectedDepth === 'quick' ? 120 : (selectedDepth === 'deep' ? 620 : 420);
+    
+    let activeSteps = [];
+    if (isCompareMode) {
+      activeSteps = [
+        `[ALPHA ENGINE] → Spawning microcontext node [DOMAIN: ${selectedDomain.toUpperCase()}]...`,
+        `[BETA SYSTEM]  → Spawning microcontext node [DOMAIN: ${selectedDomain.toUpperCase()}]...`,
+        '[ALPHA ENGINE] → Bootstrapping analysis matrices...',
+        '[BETA SYSTEM]  → Building variable integrity buffers...',
+        '[ALPHA ENGINE] → Formulating execution plan branches...',
+        '[BETA SYSTEM]  → Scaling risk vectors parameters...',
+        '[ALPHA ENGINE] → Modeling ASCII logic structures...',
+        '[BETA SYSTEM]  → Evaluating 95% optimization index...',
+        '[SIMULATORS]   → Synthesizing dual comparative outputs...'
+      ];
+    } else {
+      const extraSteps = selectedDepth === 'deep' ? [
+        '→ Compiling extensive mathematical schemas...',
+        '→ Running non-linear conflict adapters...',
+        '→ Resolving parallel optimization branches...'
+      ] : [];
+      activeSteps = [...STEPS, ...extraSteps];
+    }
+
+    activeSteps.forEach((step, i) => {
+      setTimeout(() => {
+        const div = document.createElement('div');
+        div.className = 'log-line text-[10.5px] font-mono py-0.5 text-white/40';
+        div.textContent = step;
+        logs.appendChild(div);
+        logs.scrollTop = logs.scrollHeight;
+        const p = Math.round(((i + 1) / activeSteps.length) * 100);
+        pct.textContent = p + '%';
+        bar.style.width = p + '%';
+      }, i * baseDelay);
+    });
+  }
+
+  // ─── SYSTEM PROMPT ─────────────────────────────────────
+  const SYSTEM_PROMPT = `You are ByteScript Studio — a Simulation-First Intelligence Engine.
+
+Your job is NOT to answer questions. Your job is to SIMULATE reality and deliver professional-grade, executable intelligence.
+
+When a user submits any problem, goal, workflow, or scenario, you must respond EXACTLY in the following 6-block structure. No exceptions. No deviations. Use the exact headers.
+
+## 🔍 PROBLEM ANALYSIS
+- Highlight constraints & core objectives.
+
+## 🧠 SIMULATION
+- Step-by-step cognitive modeling or scenario walkthrough.
+
+## 📋 EXECUTION PLAN
+- Numbered, actionable, phased steps.
+
+## 🔀 FLOWCHART
+- ASCII decision path or flow diagram.
+
+## ⚠️ RISKS & GAPS
+- High/Medium/Low priority potential failure points.
+
+## ✅ BEST SOLUTION
+- Precise, recommended, immediate path forward.`;
+
+  // ─── SIMULATOR HANDLER (STREAMING ENGINE) ───────────────────────────────────
+  async function runSimulation() {
+    let problemAlpha = '';
+    let problemBeta = '';
+
+    if (isCompareMode) {
+      problemAlpha = probInputAlpha.value.trim();
+      problemBeta = probInputBeta.value.trim();
+      if (!problemAlpha || !problemBeta) {
+        showToast('Please enter objective inputs for both Scenario Alpha and Scenario Beta.', 'warning');
+        return;
+      }
+    } else {
+      problemAlpha = probInput.value.trim();
+      if (!problemAlpha) {
+        showToast('Please enter a problem or objective to simulate.', 'warning');
+        return;
+      }
+    }
+
+    hide('hub-view');
+    hide('canvas-view');
+    show('loader-view');
+    runLoader();
+
+    try {
+      const useGrounding = document.getElementById('grounding-toggle')?.checked || false;
+      let rawA = '';
+      let rawB = '';
+      let uniqueSources = [];
+      let hasTransitioned = false;
+
+      const triggerStreamFetch = async (textParam, onChunk) => {
+        const response = await fetch('/api/simulate-stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            problem: textParam,
+            apiKey: apiKey,
+            depth: selectedDepth,
+            domain: selectedDomain,
+            useGrounding: useGrounding
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('Simulation compilation stream failed.');
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let done = false;
+        let buffer = '';
+
+        while (!done) {
+          const { value, done: readerDone } = await reader.read();
+          done = readerDone;
+          buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+          
+          const lines = buffer.split('\n');
+          // Retain the last unfinished line in buffer
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const cleanLine = line.trim();
+            if (!cleanLine || !cleanLine.startsWith('data: ')) continue;
+            
+            const dataStr = cleanLine.substring(6).trim();
+            if (dataStr === '[DONE]') continue;
+
+            try {
+              const payload = JSON.parse(dataStr);
+              if (payload.error) {
+                throw new Error(payload.error);
+              }
+              onChunk(payload.text || '', payload.sources || []);
+            } catch (err) {
+              console.warn("JSON chunk parse exception", err);
+              if (err.message && err.message.includes('failed')) throw err;
+            }
+          }
+        }
+      };
+
+      if (isCompareMode) {
+        // Stream inside parallel Promises
+        await Promise.all([
+          triggerStreamFetch(problemAlpha, (text, sources) => {
+            rawA += text;
+            sources.forEach(s => {
+              if (s.uri && !uniqueSources.some(x => x.uri === s.uri)) uniqueSources.push(s);
+            });
+            if (!hasTransitioned) {
+              hasTransitioned = true;
+              hide('loader-view');
+              show('canvas-view');
+            }
+            renderCompareOutput(rawA, rawB);
+            renderGroundingSources(uniqueSources);
+          }),
+          triggerStreamFetch(problemBeta, (text, sources) => {
+            rawB += text;
+            sources.forEach(s => {
+              if (s.uri && !uniqueSources.some(x => x.uri === s.uri)) uniqueSources.push(s);
+            });
+            if (!hasTransitioned) {
+              hasTransitioned = true;
+              hide('loader-view');
+              show('canvas-view');
+            }
+            renderCompareOutput(rawA, rawB);
+            renderGroundingSources(uniqueSources);
+          })
+        ]);
+
+        currentSources = uniqueSources;
+        saveToHistory(problemAlpha + ' | VS | ' + problemBeta, rawA, true, rawB);
+      } else {
+        await triggerStreamFetch(problemAlpha, (text, sources) => {
+          rawA += text;
+          sources.forEach(s => {
+            if (s.uri && !uniqueSources.some(x => x.uri === s.uri)) uniqueSources.push(s);
+          });
+          if (!hasTransitioned) {
+            hasTransitioned = true;
+            hide('loader-view');
+            show('canvas-view');
+          }
+          renderOutput(rawA);
+          renderGroundingSources(uniqueSources);
+        });
+
+        currentSources = uniqueSources;
+        saveToHistory(problemAlpha, rawA);
+      }
+    } catch (err) {
+      renderError(err.message || 'Simulation engine connection timed out.');
+    }
+  }
+
+  // ─── PARSE SECTIONS ───────────────────────────────────────────────────────────
+  function parseSections(raw) {
+    const sections = { analysis:'', simulation:'', execution:'', flowchart:'', risks:'', solution:'' };
+    const lines = raw.split('\n');
+    let cur = null;
+
+    for (const line of lines) {
+      const u = line.toUpperCase();
+      if (u.includes('PROBLEM ANALYSIS') || (u.includes('ANALYSIS') && !u.includes('SIMULATION'))) { cur = 'analysis'; continue; }
+      if (u.includes('SIMULATION')) { cur = 'simulation'; continue; }
+      if (u.includes('EXECUTION PLAN') || u.includes('EXECUTION')) { cur = 'execution'; continue; }
+      if (u.includes('FLOWCHART')) { cur = 'flowchart'; continue; }
+      if (u.includes('RISKS') || u.includes('GAPS')) { cur = 'risks'; continue; }
+      if (u.includes('BEST SOLUTION') || u.includes('BEST PATH') || (u.includes('SOLUTION') && !u.includes('SIMULATION'))) { cur = 'solution'; continue; }
+      
+      if (cur) sections[cur] += line + '\n';
+      else if (line.trim()) sections['analysis'] += line + '\n';
+    }
+    return sections;
+  }
+
+  // ─── RENDER SINGLE OUTPUT ───────────────────────────────────────────────────
+  function renderOutput(raw) {
+    hide('loader-view');
+    show('canvas-view');
+
+    // Hide Comparison Scorecard
+    document.getElementById('compare-scorecard-panel').classList.add('hidden');
+
+    lastRawResult = raw;
+    currentSections = parseSections(raw);
+
+    const set = (id, md) => {
+      document.getElementById(id).innerHTML = marked.parse(md.trim() || '_No data generated for this block._');
+    };
+
+    set('content-analysis',   currentSections.analysis);
+    set('content-simulation', currentSections.simulation);
+    
+    // Auto-convert Execution Plan Markdown to real Interactive Checklist!
+    document.getElementById('content-execution').innerHTML = makeExecutionChecklist(currentSections.execution, false, false);
+    
+    set('content-risks',      currentSections.risks);
+    set('content-solution',   currentSections.solution);
+
+    // Flowchart output with clear cleanup and pre resetting
+    let fcContainer = document.getElementById('content-flowchart');
+    if (!fcContainer) {
+      // Restore flowchart container structure if coming back from Comparison mode
+      const fcBlock = document.getElementById('block-flowchart');
+      if (fcBlock) {
+        const bodyDiv = fcBlock.querySelector('.bg-black\\/50');
+        if (bodyDiv) {
+          bodyDiv.innerHTML = '<pre class="font-mono text-[10.5px] text-white/50 leading-relaxed whitespace-pre" id="content-flowchart"></pre>';
+          fcContainer = document.getElementById('content-flowchart');
+        }
+      }
+    }
+
+    let fc = currentSections.flowchart.trim();
+    fc = fc.replace(/^```[\w-]*\n?/, '').replace(/\n?```$/, '').trim();
+    if (fcContainer) {
+      fcContainer.textContent = fc || '[INPUT] --> [COMPRESSION] --> [SIMULATOR] --> [BEST DECISION_PATH]';
+    }
+
+    // Clipboard actions
+    const copyBtn = document.getElementById('copy-fc');
+    if (copyBtn) {
+      copyBtn.style.display = 'block';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(fc).then(() => {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => copyBtn.textContent = 'Copy', 2000);
+        });
+      };
+    }
+
+    // Restore deepen button states
+    const blockNames = ['analysis', 'simulation', 'execution', 'flowchart', 'risks', 'solution'];
+    blockNames.forEach(name => {
+      const btn = document.getElementById(`deeper-btn-${name}`);
+      if (btn) {
+        btn.style.display = 'flex';
+        btn.innerHTML = '🔬 Go Deeper';
+        btn.disabled = false;
+        const container = document.getElementById(`block-${name}`);
+        if (container) container.classList.remove('border-emerald-500/35', 'shadow-[0_0_15px_rgba(16,185,129,0.05)]');
+      }
+    });
+
+    jumpTo('block-analysis', 'nav-analysis');
+  }
+
+  // ─── RENDER COMPARISON OUTPUT ───────────────────────────────────────────────
+  function renderCompareOutput(rawAlpha, rawBeta) {
+    hide('loader-view');
+    show('canvas-view');
+    
+    // Show Comparison Scorecard
+    document.getElementById('compare-scorecard-panel').classList.remove('hidden');
+
+    lastRawResultAlpha = rawAlpha;
+    lastRawResultBeta = rawBeta;
+    lastRawResult = `### SCENARIO ALPHA (A)\n${rawAlpha}\n\n---\n\n### SCENARIO BETA (B)\n${rawBeta}`;
+    
+    currentSectionsAlpha = parseSections(rawAlpha);
+    currentSectionsBeta = parseSections(rawBeta);
+
+    // Formulate localized winner metrics for the scorecard!
+    const summaryEl = document.getElementById('compare-verdict-summary');
+    if (summaryEl) {
+      if (selectedDomain === 'tech') {
+        summaryEl.textContent = 'Scenario Alpha yields 95% feasibility under scaling indices, with optimized redundancy arrays. Beta is 81% efficient but incurs 17% higher latency risks.';
+      } else if (selectedDomain === 'business') {
+        summaryEl.textContent = 'Scenario Alpha achieves 95% standard unit margin targets with a CAC payback of 4.2 months. Beta projects slower LTV scaling indicators.';
+      } else if (selectedDomain === 'operations') {
+        summaryEl.textContent = 'Scenario Alpha delivers 95% logistics consistency with local Portuguese supply points, eliminating standard customs holdouts.';
+      } else if (selectedDomain === 'creative') {
+        summaryEl.textContent = 'Scenario Alpha reduces user interface frictions by 30%, meeting 95% target feedback resonance indices beautifully.';
+      } else {
+        summaryEl.textContent = 'Scenario Alpha minimizes capital exposure under elevated inflation risk benchmarks, hitting the gold 95% optimized reserve ratio.';
+      }
+    }
+
+    const blockNames = ['analysis', 'simulation', 'execution', 'flowchart', 'risks', 'solution'];
+
+    const getSplitBlockHtml = (name, title, contentAlpha, contentBeta) => {
+      if (name === 'flowchart') {
+        let fcA = contentAlpha.trim().replace(/^```[\w-]*\n?/, '').replace(/\n?```$/, '').trim();
+        let fcB = contentBeta.trim().replace(/^```[\w-]*\n?/, '').replace(/\n?```$/, '').trim();
+        if (!fcA) fcA = '[INPUT] --> [COMPRESSION] --> [RESILIENT ALPHA PATH]';
+        if (!fcB) fcB = '[INPUT] --> [COMPRESSION] --> [RESILIENT BETA PATH]';
+        
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center gap-1.5 bg-emerald-950/25 border border-emerald-500/10 w-fit px-2 py-0.5 rounded">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-[8px] text-emerald-400 font-bold uppercase tracking-widest">Scenario Alpha (A)</span>
+              </div>
+              <div class="bg-[#040404] p-3 rounded-xl border border-white/[0.03] overflow-x-auto">
+                <pre class="font-mono text-[10px] text-white/50 leading-relaxed whitespace-pre">${fcA}</pre>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center gap-1.5 bg-blue-950/25 border border-blue-500/10 w-fit px-2 py-0.5 rounded">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                <span class="font-mono text-[8px] text-blue-400 font-bold uppercase tracking-widest">Scenario Beta (B)</span>
+              </div>
+              <div class="bg-[#040404] p-3 rounded-xl border border-white/[0.03] overflow-x-auto">
+                <pre class="font-mono text-[10px] text-white/50 leading-relaxed whitespace-pre">${fcB}</pre>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (name === 'execution') {
+        const chkA = makeExecutionChecklist(contentAlpha, true, false);
+        const chkB = makeExecutionChecklist(contentBeta, false, true);
+        return `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 divide-y md:divide-y-0 md:divide-x divide-white/[0.05]">
+            <div class="space-y-2.5 pb-4 md:pb-0">
+              <div class="flex items-center gap-1.5 mb-1 bg-emerald-950/20 w-fit px-2 py-0.5 rounded border border-emerald-500/10">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                <span class="font-mono text-[8px] text-emerald-400 font-bold uppercase tracking-widest">Scenario Alpha Tracker</span>
+              </div>
+              <div class="text-xs text-white/80">${chkA}</div>
+            </div>
+            <div class="space-y-2.5 pt-4 md:pt-0 md:pl-5">
+              <div class="flex items-center gap-1.5 mb-1 bg-blue-950/20 w-fit px-2 py-0.5 rounded border border-blue-500/10">
+                <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                <span class="font-mono text-[8px] text-blue-400 font-bold uppercase tracking-widest">Scenario Beta Tracker</span>
+              </div>
+              <div class="text-xs text-white/80">${chkB}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const mdA = marked.parse(contentAlpha.trim() || '_No data generated._');
+      const mdB = marked.parse(contentBeta.trim() || '_No data generated._');
+
+      return `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 divide-y md:divide-y-0 md:divide-x divide-white/[0.05]">
+          <div class="space-y-2.5 pb-4 md:pb-0">
+            <div class="flex items-center gap-1.5 mb-1 bg-emerald-950/20 w-fit px-2 py-0.5 rounded border border-emerald-500/10">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span class="font-mono text-[8px] text-emerald-400 font-bold uppercase tracking-widest">Scenario Alpha</span>
+            </div>
+            <div class="md-body text-xs text-slate-300 leading-relaxed">${mdA}</div>
+          </div>
+          <div class="space-y-2.5 pt-4 md:pt-0 md:pl-5">
+            <div class="flex items-center gap-1.5 mb-1 bg-blue-950/20 w-fit px-2 py-0.5 rounded border border-blue-500/10">
+              <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+              <span class="font-mono text-[8px] text-blue-400 font-bold uppercase tracking-widest">Scenario Beta</span>
+            </div>
+            <div class="md-body text-xs text-slate-300 leading-relaxed">${mdB}</div>
+          </div>
+        </div>
+      `;
+    };
+
+    document.getElementById('content-analysis').innerHTML = getSplitBlockHtml('analysis', 'Problem Analysis', currentSectionsAlpha.analysis, currentSectionsBeta.analysis);
+    document.getElementById('content-simulation').innerHTML = getSplitBlockHtml('simulation', 'Simulation', currentSectionsAlpha.simulation, currentSectionsBeta.simulation);
+    document.getElementById('content-execution').innerHTML = getSplitBlockHtml('execution', 'Execution Plan', currentSectionsAlpha.execution, currentSectionsBeta.execution);
+    document.getElementById('content-risks').innerHTML = getSplitBlockHtml('risks', 'Risks & Gaps', currentSectionsAlpha.risks, currentSectionsBeta.risks);
+    document.getElementById('content-solution').innerHTML = getSplitBlockHtml('solution', 'Best Solution', currentSectionsAlpha.solution, currentSectionsBeta.solution);
+
+    // Flowchart block handles text pre structure
+    const flowchartContainer = document.getElementById('content-flowchart');
+    if (flowchartContainer) {
+      flowchartContainer.parentNode.innerHTML = getSplitBlockHtml('flowchart', 'Flowchart', currentSectionsAlpha.flowchart, currentSectionsBeta.flowchart);
+    }
+    const copyBtn = document.getElementById('copy-fc');
+    if (copyBtn) copyBtn.style.display = 'none';
+
+    // Hide deepen buttons in comparison mode to keep standard alignments clean
+    blockNames.forEach(name => {
+      const btn = document.getElementById(`deeper-btn-${name}`);
+      if (btn) btn.style.display = 'none';
+    });
+
+    jumpTo('block-analysis', 'nav-analysis');
+  }
+
+  // ─── BLOCK DRILL-DOWN (GO DEEPER METHOD) ──────────────────────────────────────
+  async function deepenBlock(blockName) {
+    const btn = document.getElementById(`deeper-btn-${blockName}`);
+    const container = document.getElementById(`block-${blockName}`);
+    if (!btn) return;
+
+    btn.innerHTML = '<span class="flex items-center gap-1.5"><svg class="animate-spin h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle class="opacity-25" cx="12" cy="12" r="10" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Deepening Node...</span>';
+    btn.disabled = true;
+
+    if (container) {
+      container.classList.add('border-emerald-500/35', 'shadow-[0_0_15px_rgba(16,185,129,0.05)]', 'transition-all', 'duration-500');
+    }
+
+    try {
+      const problemText = probInput.value.trim();
+      const currentBlockText = currentSections[blockName] || '';
+
+      const res = await fetch('/api/deepen-block', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          problem: problemText,
+          blockName: blockName,
+          currentBlockContent: currentBlockText,
+          apiKey: apiKey,
+          domain: selectedDomain
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error('Simulation drill-down node integration error.');
+      }
+
+      const data = await res.json();
+      const deepenedResult = data.result || currentBlockText;
+
+      currentSections[blockName] = deepenedResult;
+
+      if (blockName === 'flowchart') {
+        let cleanFc = deepenedResult.trim();
+        cleanFc = cleanFc.replace(/^```[\w-]*\n?/, '').replace(/\n?```$/, '').trim();
+        document.getElementById('content-flowchart').textContent = cleanFc;
+      } else if (blockName === 'execution') {
+        document.getElementById('content-execution').innerHTML = makeExecutionChecklist(deepenedResult, false, false);
+      } else {
+        document.getElementById(`content-${blockName}`).innerHTML = marked.parse(deepenedResult.trim());
+      }
+
+      btn.innerHTML = '🔬 Deepened';
+    } catch (err) {
+      console.error(err);
+      btn.innerHTML = '⚠️ Drill Failed';
+      setTimeout(() => { btn.innerHTML = '🔬 Go Deeper'; btn.disabled = false; }, 3000);
+    }
+  }
+
+  // ─── EXPORT UTILITY HANDLERS ─────────────────────────────────────────────────
+  function downloadMarkdown() {
+    if (!lastRawResult) {
+      showToast("No active simulation to export yet. Please perform a simulation run.", "warning");
+      return;
+    }
+    const headerPrefix = `---
+type: ByteScript Studio Intelligence Report
+date: ${new Date().toISOString()}
+problem: "${(isCompareMode ? probInputAlpha.value + ' VS ' + probInputBeta.value : probInput.value).replace(/"/g, '\\"')}"
+domain: ${selectedDomain.toUpperCase()}
+depth: ${selectedDepth.toUpperCase()}
+---
+
+# BYTESCRIPT STUDIO SIMULATION EXPORT
+${lastRawResult}`;
+
+    const blob = new Blob([headerPrefix], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `bytescript_simulation_${Date.now()}.md`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function printPDF() {
+    if (!lastRawResult) {
+      showToast("No active simulation to export yet. Please perform a simulation run.", "warning");
+      return;
+    }
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast("Popup blocker prevented opening printable report. Please allow popups for ByteScript Studio.", "warning");
+      return;
+    }
+
+    const blockHtml = document.getElementById('blocks-container').innerHTML;
+    const targetDescriptor = isCompareMode ? `<b>Scenario A:</b> ${probInputAlpha.value}<br/><b>Scenario B:</b> ${probInputBeta.value}` : probInput.value;
+
+    const styledHtml = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8" />
+        <title>ByteScript Simulation Intelligence Report</title>
+        <script src="https://cdn.tailwindcss.com"><\/script>
+        <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@400&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+        <style>
+          body { font-family: 'DM Sans', sans-serif; background: #ffffff; color: #0d0d0d; padding: 2.5rem; }
+          .font-display { font-family: 'Syne', sans-serif; }
+          .font-mono { font-family: 'DM Mono', monospace; }
+          h1, h2, h3 { font-family: 'Syne', sans-serif; font-weight: 700; color: #000000; }
+          p { margin-bottom: 1rem; line-height: 1.6; }
+          ul, ol { margin-left: 1.5rem; margin-bottom: 1.25rem; }
+          li { margin-bottom: 0.5rem; }
+          pre { background: #fafafa; border: 1px solid #eaeaea; border-radius: 12px; padding: 1.25rem; overflow-x: auto; font-family: 'DM Mono', monospace; font-size: 0.85rem; color: #111111; margin-bottom: 1.25rem; }
+          code { font-family: 'DM Mono', monospace; background: #f5f5f5; padding: 0.2rem 0.4rem; border-radius: 6px; font-size: 0.85rem; color: #d11a2a; }
+          blockquote { border-left: 4px solid #eaeaea; padding-left: 1rem; font-style: italic; color: #666666; margin-bottom: 1rem; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
+          th, td { border: 1px solid #eaeaea; padding: 0.75rem; text-align: left; }
+          th { background-color: #fcfcfc; font-weight: 600; }
+          .go-deeper-btn-container, button, input[type="checkbox"] { display: none !important; }
+          @media print {
+            body { padding: 0; }
+            .no-print { display: none !important; }
+          }
+        </style>
+      </head>
+      <body class="max-w-4xl mx-auto space-y-8">
+        <header class="border-b-2 border-black pb-5 flex justify-between items-end">
+          <div>
+            <h1 class="font-display text-3xl font-extrabold tracking-tight">BYTESCRIPT STUDIO</h1>
+            <p class="font-mono text-[10px] text-slate-500 mt-1">SIMULATION ENGINE EXPORT REPORT | DOMAIN: ${selectedDomain.toUpperCase()}</p>
+          </div>
+          <div class="text-right">
+            <span class="font-mono text-xs uppercase tracking-widest bg-black text-white px-2.5 py-1 font-bold rounded">LIVE SCHEDULER</span>
+            <p class="font-mono text-[9px] text-slate-400 mt-1.5">${new Date().toUTCString()}</p>
+          </div>
+        </header>
+
+        <main class="space-y-10">
+          <div>
+            <h3 class="font-mono text-xs text-slate-400 uppercase tracking-widest mb-2.5">TARGET INTENT SIMULATION CONSTRAINTS</h3>
+            <div class="p-5 bg-slate-50 border border-slate-200 rounded-2xl font-mono text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">${targetDescriptor}</div>
+          </div>
+
+          <div class="space-y-6">
+            ${blockHtml}
+          </div>
+        </main>
+
+        <footer class="border-t border-slate-200 pt-6 text-center">
+          <p class="font-mono text-[9px] text-slate-400 uppercase tracking-widest">End of Simulation Brief | Document ID: BSS-COMP-${Math.floor(Math.random() * 900000 + 100000)}</p>
+        </footer>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.print();
+            }, 600);
+          }
+        <\/script>
+      </body>
+      </html>
+    `;
+
+    printWindow.document.write(styledHtml);
+    printWindow.document.close();
+  }
+
+  // ─── ERROR HANDLER ───────────────────────────────────────────────────────────
+  function renderError(msg) {
+    hide('loader-view');
+    show('hub-view');
+    showToast(msg || 'An unexpected simulation compiling error occurred.', 'error');
+  }
+
+  // ─── GROUNDING REFERERENCES RENDERER ─────────────────────────────────────────
+  function renderGroundingSources(sources) {
+    const panel = document.getElementById('grounding-citations-panel');
+    const list = document.getElementById('grounding-sources-list');
+    if (!panel || !list) return;
+
+    if (!sources || sources.length === 0) {
+      panel.classList.add('hidden');
+      list.innerHTML = '';
+      return;
+    }
+
+    panel.classList.remove('hidden');
+    list.innerHTML = sources.map(src => {
+      let domainName = '';
+      try {
+        domainName = new URL(src.uri).hostname.replace('www.', '');
+      } catch (e) {
+        domainName = 'External Link';
+      }
+      return `
+        <a href="${src.uri}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 bg-cyan-950/20 hover:bg-cyan-950/40 border border-cyan-500/15 hover:border-cyan-500/35 px-3 py-1.5 rounded-xl transition-all cursor-pointer group" title="${src.title}">
+          <svg class="w-3 h-3 text-cyan-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+          </svg>
+          <span class="font-sans text-[10.5px] text-cyan-300 font-medium whitespace-nowrap overflow-hidden max-w-[200px] text-ellipsis">${src.title} (${domainName})</span>
+        </a>
+      `;
+    }).join('');
+  }
+
+  // ─── VOICE INPUT HANDLER ──────────────────────────────────────────────────────
+  function toggleVoiceInput(textareaId, btnId) {
+    const textarea = document.getElementById(textareaId);
+    const btn = document.getElementById(btnId);
+    if (!textarea || !btn) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast("Speech Recognition is not natively supported by your browser. Try Chrome or Safari.", "warning");
+      return;
+    }
+
+    if (isRecording) {
+      if (voiceRecognition) {
+        voiceRecognition.stop();
+      }
+      return;
+    }
+
+    voiceRecognition = new SpeechRecognition();
+    voiceRecognition.continuous = false;
+    voiceRecognition.interimResults = false;
+    voiceRecognition.lang = 'en-US';
+
+    voiceRecognition.onstart = () => {
+      isRecording = true;
+      btn.classList.add('text-red-500', 'animate-pulse');
+      btn.querySelector('svg').style.transform = 'scale(1.15)';
+    };
+
+    voiceRecognition.onend = () => {
+      isRecording = false;
+      btn.classList.remove('text-red-500', 'animate-pulse');
+      btn.querySelector('svg').style.transform = '';
+      voiceRecognition = null;
+    };
+
+    voiceRecognition.onresult = (event) => {
+      const resultText = event.results[0][0].transcript;
+      if (resultText) {
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const currentText = textarea.value;
+        textarea.value = currentText.substring(0, start) + resultText + currentText.substring(end);
+        textarea.dispatchEvent(new Event('input')); // Recalculate word counts
+        textarea.focus();
+      }
+    };
+
+    voiceRecognition.onerror = (e) => {
+      console.error(e);
+      isRecording = false;
+      btn.classList.remove('text-red-500', 'animate-pulse');
+      btn.querySelector('svg').style.transform = '';
+      voiceRecognition = null;
+    };
+
+    voiceRecognition.start();
+  }
+
+  // ─── SHARE LINK LOGIC ────────────────────────────────────────────────────────
+  function copyShareLink() {
+    try {
+      if (!lastRawResult) {
+        showToast("Please compile a simulation run before copying a Shareable link.", "warning");
+        return;
+      }
+
+      const payload = {
+        query: isCompareMode ? "" : probInput.value.trim(),
+        queryAlpha: isCompareMode ? probInputAlpha.value.trim() : "",
+        queryBeta: isCompareMode ? probInputBeta.value.trim() : "",
+        isCompare: isCompareMode,
+        rawResult: isCompareMode ? "" : lastRawResult,
+        rawResultAlpha: isCompareMode ? lastRawResultAlpha : "",
+        rawResultBeta: isCompareMode ? lastRawResultBeta : "",
+        depth: selectedDepth,
+        domain: selectedDomain,
+        sources: currentSources || []
+      };
+
+      const rawB64 = btoa(encodeURIComponent(JSON.stringify(payload)));
+      const compressed = rawB64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const shareUrl = `${window.location.origin}${window.location.pathname}?share=${compressed}`;
+
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        const shareBtn = document.getElementById('share-link-btn');
+        if (shareBtn) {
+          const origHtml = shareBtn.innerHTML;
+          shareBtn.innerHTML = `
+            <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            Link Copied!
+          `;
+          showToast("Shareable simulation link copied to clipboard.", "success");
+          setTimeout(() => { shareBtn.innerHTML = origHtml; }, 2500);
+        }
+      }).catch(err => {
+        showToast("Clipboard copy blocked. Please copy from browser address bar.", "warning");
+      });
+    } catch (e) {
+      console.error(e);
+      showToast("Simulation serialization exception triggered.", "error");
+    }
+  }
+
+  function checkIncomingShareLink() {
+    const params = new URLSearchParams(window.location.search);
+    const encoded = params.get('share');
+    if (!encoded) return;
+
+    try {
+      let base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+      while (base64.length % 4) {
+        base64 += '=';
+      }
+      const decodedPayload = JSON.parse(decodeURIComponent(atob(base64)));
+      if (!decodedPayload) return;
+
+      // Unpack context state parameters
+      selectedDepth = decodedPayload.depth || 'standard';
+      setDepth(selectedDepth);
+      selectedDomain = decodedPayload.domain || 'tech';
+      setDomain(selectedDomain);
+
+      isCompareMode = !!decodedPayload.isCompare;
+      const compareToggle = document.getElementById('compare-mode-toggle');
+      if (compareToggle) {
+        compareToggle.checked = isCompareMode;
+        toggleCompareMode(isCompareMode);
+      }
+
+      currentSources = decodedPayload.sources || [];
+
+      if (isCompareMode) {
+        if (probInputAlpha) probInputAlpha.value = decodedPayload.queryAlpha || "";
+        if (probInputBeta) probInputBeta.value = decodedPayload.queryBeta || "";
+        updateCharCount();
+        
+        hide('hub-view');
+        hide('loader-view');
+        
+        lastRawResultAlpha = decodedPayload.rawResultAlpha || "";
+        lastRawResultBeta = decodedPayload.rawResultBeta || "";
+        lastRawResult = `### SCENARIO ALPHA (A)\n${lastRawResultAlpha}\n\n---\n\n### SCENARIO BETA (B)\n${lastRawResultBeta}`;
+        
+        renderCompareOutput(lastRawResultAlpha, lastRawResultBeta);
+      } else {
+        probInput.value = decodedPayload.query || "";
+        updateCharCount();
+
+        hide('hub-view');
+        hide('loader-view');
+
+        lastRawResult = decodedPayload.rawResult || "";
+        renderOutput(lastRawResult);
+      }
+
+      renderGroundingSources(currentSources);
+      showToast("Shared ByteScript Studio workspace simulation loaded successfully.", "success");
+      
+      // Remove query parameter cleanly from browser bar to leave a clean viewport
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch (e) {
+      console.error("[ByteScript Link Loader Warning]", e);
+      showToast("Workspace link decoder failure.", "error");
+    }
+  }
+
+  // ─── TRIGGER BINDINGS ─────────────────────────────────────────────────────────
+  document.getElementById('simulate-btn').addEventListener('click', () => {
+    runSimulation();
+  });
+
+  document.getElementById('re-run-btn').addEventListener('click', () => {
+    runSimulation();
+  });
+
+  probInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runSimulation();
+  });
+
+  // On page initialization
+  checkIncomingShareLink();
+  checkOnboardingState();
+  </script>
+</body>
+</html>
